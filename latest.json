@@ -1,17 +1,17 @@
 {
-  "tag": "v1.0.0.13",
+  "tag": "v1.0.0.14",
   "date": "12/12/2026",
-  "file": "PizzaioloDash_PvtCode-v1.0.0.13.apk",
-  "size": "46 MB",
-  "url": "https://github.com/ingalflab/PizzaioloDash/releases/download/v1.0.0.13/PizzaioloDash_PvtCode-v1.0.0.13.apk",
+  "file": "PizzaioloDash_PvtCode-v1.0.0.14.apk",
+  "size": "47 MB",
+  "url": "https://github.com/ingalflab/PizzaioloDash/releases/download/v1.0.0.14/PizzaioloDash_PvtCode-v1.0.0.14.apk",
   "arm64": {
-    "file": "PizzaioloDash_PvtCode-v1.0.0.13-ARM64.apk",
+    "file": "PizzaioloDash_PvtCode-v1.0.0.14-ARM64.apk",
     "size": "19 MB",
-    "url": "https://github.com/ingalflab/PizzaioloDash/releases/download/v1.0.0.13/PizzaioloDash_PvtCode-v1.0.0.13-ARM64.apk"
+    "url": "https://github.com/ingalflab/PizzaioloDash/releases/download/v1.0.0.14/PizzaioloDash_PvtCode-v1.0.0.14-ARM64.apk"
   },
   "arm32": {
-    "file": "PizzaioloDash_PvtCode-v1.0.0.13-ARM32.apk",
-    "size": "16 MB",
-    "url": "https://github.com/ingalflab/PizzaioloDash/releases/download/v1.0.0.13/PizzaioloDash_PvtCode-v1.0.0.13-ARM32.apk"
+    "file": "PizzaioloDash_PvtCode-v1.0.0.14-ARM32.apk",
+    "size": "17 MB",
+    "url": "https://github.com/ingalflab/PizzaioloDash/releases/download/v1.0.0.14/PizzaioloDash_PvtCode-v1.0.0.14-ARM32.apk"
   }
 }
