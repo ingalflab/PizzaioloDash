@@ -70,6 +70,54 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Prepara script di cattura
+        run: |
+          cat << 'EOF' > capture.sh
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          # 1. Installa l'APK Universale
+          adb install -r app.apk
+
+          # 2. Ricava il package ID (prima prova aapt, altrimenti legge da adb)
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          AAPT=$(find "$SDK_DIR/build-tools" -name aapt 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$AAPT" ]; then
+            PKG=$("$AAPT" dump badging app.apk | awk -F"'" '/package: name=/{print $2}')
+          else
+            PKG=$(adb shell pm list packages -3 | tr -d '\r' | sed 's/package://' | tail -n 1)
+          fi
+          echo "Package rilevato: $PKG"
+
+          # 3. Avvia registrazione video e lancia l'app
+          adb emu screenrecord start --time-limit 35 ./raw_preview.webm
+          adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+
+          # Attende eventuale video intro + schermata iniziale
+          sleep 7
+          adb exec-out screencap -p > screen1.png
+
+          # 4. Simula tap sui pulsanti centrali/bassi (es. Gioca/Start)
+          adb shell input tap 540 1200
+          sleep 1
+          adb shell input tap 540 1450
+          sleep 3
+          adb exec-out screencap -p > screen2.png
+
+          # 5. Simula tocchi/interazioni di gameplay per qualche secondo
+          adb shell monkey -p "$PKG" --throttle 350 -v 25 >/dev/null 2>&1 || true
+          adb exec-out screencap -p > screen3.png
+
+          # 6. Ferma registrazione e converte in MP4 compresso
+          adb emu screenrecord stop || true
+          sleep 2
+          ffmpeg -y -i raw_preview.webm -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -movflags +faststart -t 20 gameplay.mp4
+
+          # Pulizia file temporanei
+          rm -f raw_preview.webm app.apk capture.sh
+          EOF
+          chmod +x capture.sh
+
       - name: Avvia Emulatore, registra gameplay.mp4 e scatta screen1..3.png
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -79,45 +127,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
           disable-animations: true
-          script: |
-            # 1. Installa l'APK Universale (contiene x86_64 per l'emulatore)
-            adb install -r app.apk
-
-            # 2. Ricava il package ID (prima prova aapt, altrimenti legge da adb)
-            AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt 2>/dev/null | sort -V | tail -n 1 || true)
-            if [ -n "$AAPT" ]; then
-              PKG=$("$AAPT" dump badging app.apk | awk -F"'" '/package: name=/{print $2}')
-            else
-              PKG=$(adb shell pm list packages -3 | tr -d '\r' | sed 's/package://' | tail -n 1)
-            fi
-            echo "Package rilevato: $PKG"
-
-            # 3. Avvia registrazione video e lancia l'app
-            adb emu screenrecord start --time-limit 30 ./raw_preview.webm
-            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-
-            # Attende eventuale video intro + schermata iniziale
-            sleep 7
-            adb exec-out screencap -p > screen1.png
-
-            # 4. Simula tap sui pulsanti centrali/bassi (es. Gioca/Start)
-            adb shell input tap 540 1200
-            sleep 1
-            adb shell input tap 540 1450
-            sleep 3
-            adb exec-out screencap -p > screen2.png
-
-            # 5. Simula tocchi/interazioni di gameplay per qualche secondo
-            adb shell monkey -p "$PKG" --throttle 350 -v 25 >/dev/null 2>&1 || true
-            adb exec-out screencap -p > screen3.png
-
-            # 6. Ferma registrazione e converte in MP4 compresso
-            adb emu screenrecord stop
-            sleep 2
-            ffmpeg -y -i raw_preview.webm -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -movflags +faststart -t 20 gameplay.mp4
-
-            # Pulizia file temporanei
-            rm -f raw_preview.webm app.apk
+          script: bash ./capture.sh
 
       - name: Salva screen1..3.png e gameplay.mp4 nel repo pubblico
         run: |
