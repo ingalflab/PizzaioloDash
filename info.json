@@ -7,7 +7,7 @@
   "accentDark": "#0284c7",
   "icon": "icona.png",
   "banner": "titolo.png",
-  "description": "Descrizione di PizzaioloDash e delle sue funzionalità principali.",
+  "description": "Sfreccia sullo scooter tra le tre corsie, raccogli gli ingredienti della pizza ed evita gli ostacoli a ritmo di musica.",
   "badges": [
     "App Mobile",
     "Android 7.0+"
@@ -15,29 +15,29 @@
   "features": [
     {
       "icon": "01",
-      "title": "Funzione principale",
-      "text": "Spiegazione breve del primo punto di forza."
+      "title": "Corsa in scooter",
+      "text": "Sposta lo scooter tra le corsie con i pulsanti a freccia o con uno swipe laterale fluido e reattivo."
     },
     {
       "icon": "02",
-      "title": "Velocità e semplicità",
-      "text": "Spiegazione breve del secondo punto di forza."
+      "title": "Ingredienti e ostacoli",
+      "text": "Raccogli pomodoro, mozzarella e basilico per fare punti ed evita gli imprevisti per non perdere le 3 vite."
     },
     {
       "icon": "03",
-      "title": "Aggiornamenti continui",
-      "text": "Spiegazione breve del terzo punto di forza."
+      "title": "Musica in loop",
+      "text": "Colonna sonora continua durante tutta la corsa con dissolvenza graduale all'avvio e al game over."
     }
   ],
   "blocksTitle": "Dettagli e Note",
   "blocks": [
     {
       "title": "Come funziona",
-      "text": "Indicazioni rapide su come usare Purpettella al primo avvio."
+      "text": "Avvia PizzaioloDash, premi Gioca e guida il tuo scooter tra le tre corsie con le frecce o lo swipe per raccogliere gli ingredienti e battere il record."
     },
     {
       "title": "Installazione",
-      "text": "Scarica il pacchetto dalla release qui sopra e segui le istruzioni del tuo sistema."
+      "text": "Scarica il pacchetto dalla release qui sopra e segui le istruzioni del tuo sistema per installare il gioco."
     }
   ]
 }
