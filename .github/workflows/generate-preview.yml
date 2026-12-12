@@ -1,0 +1,132 @@
+name: Generate Screenshots & Video Preview
+
+on:
+  workflow_dispatch:
+  # Se vuoi che parta da solo ogni volta che pubblichi una nuova Release, scommenta queste 2 righe:
+  # release:
+  #   types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  capture-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repo pubblico
+        uses: actions/checkout@v4
+
+      - name: Scarica APK Universale (da latest.json o ultima Release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - << 'PY'
+          import json, os, pathlib, subprocess, urllib.request
+
+          apk_url = ""
+          latest = pathlib.Path("latest.json")
+          if latest.exists():
+              try:
+                  data = json.loads(latest.read_text(encoding="utf-8"))
+                  apk_url = (data.get("url") or "").strip()
+              except Exception:
+                  pass
+
+          if apk_url:
+              print("Scarico da latest.json:", apk_url)
+              urllib.request.urlretrieve(apk_url, "app.apk")
+          else:
+              print("latest.json assente, cerco nell'ultima GitHub Release...")
+              out = subprocess.check_output(
+                  ["gh", "release", "view", "--repo", os.environ["REPO"], "--json", "assets"],
+                  text=True
+              )
+              assets = json.loads(out).get("assets") or []
+              # Cerca l'APK universale (escludendo ARM64/ARM32)
+              cand = [
+                  a["name"] for a in assets
+                  if a["name"].lower().endswith(".apk")
+                  and "arm64" not in a["name"].lower()
+                  and "arm32" not in a["name"].lower()
+                  and "armeabi" not in a["name"].lower()
+              ]
+              if not cand:
+                  raise SystemExit("❌ Nessun APK Universale trovato nelle release!")
+              subprocess.check_call(
+                  ["gh", "release", "download", "--repo", os.environ["REPO"], "--pattern", cand[0], "--output", "app.apk"]
+              )
+          PY
+          ls -lh app.apk
+
+      - name: Assicura ffmpeg e abilita KVM
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Avvia Emulatore, registra gameplay.mp4 e scatta screen1..3.png
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
+          disable-animations: true
+          script: |
+            # 1. Installa l'APK Universale (contiene x86_64 per l'emulatore)
+            adb install -r app.apk
+
+            # 2. Ricava il package ID (prima prova aapt, altrimenti legge da adb)
+            AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$AAPT" ]; then
+              PKG=$("$AAPT" dump badging app.apk | awk -F"'" '/package: name=/{print $2}')
+            else
+              PKG=$(adb shell pm list packages -3 | tr -d '\r' | sed 's/package://' | tail -n 1)
+            fi
+            echo "Package rilevato: $PKG"
+
+            # 3. Avvia registrazione video e lancia l'app
+            adb emu screenrecord start --time-limit 30 ./raw_preview.webm
+            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+
+            # Attende eventuale video intro + schermata iniziale
+            sleep 7
+            adb exec-out screencap -p > screen1.png
+
+            # 4. Simula tap sui pulsanti centrali/bassi (es. Gioca/Start)
+            adb shell input tap 540 1200
+            sleep 1
+            adb shell input tap 540 1450
+            sleep 3
+            adb exec-out screencap -p > screen2.png
+
+            # 5. Simula tocchi/interazioni di gameplay per qualche secondo
+            adb shell monkey -p "$PKG" --throttle 350 -v 25 >/dev/null 2>&1 || true
+            adb exec-out screencap -p > screen3.png
+
+            # 6. Ferma registrazione e converte in MP4 compresso
+            adb emu screenrecord stop
+            sleep 2
+            ffmpeg -y -i raw_preview.webm -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -movflags +faststart -t 20 gameplay.mp4
+
+            # Pulizia file temporanei
+            rm -f raw_preview.webm app.apk
+
+      - name: Salva screen1..3.png e gameplay.mp4 nel repo pubblico
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add screen1.png screen2.png screen3.png gameplay.mp4
+          if ! git diff --cached --quiet; then
+            git commit -m "📸 Aggiorna screenshot e video gameplay automatici"
+            git push
+          else
+            echo "Nessuna modifica rilevata."
+          fi
