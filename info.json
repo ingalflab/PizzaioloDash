@@ -7,7 +7,7 @@
   "accentDark": "#0284c7",
   "icon": "icona.png",
   "banner": "titolo.png",
-  "description": "Sfreccia sullo scooter tra le tre corsie, raccogli gli ingredienti della pizza ed evita gli ostacoli a ritmo di musica.",
+  "description": "Corri sullo scooter lungo l'ampia strada a tre corsie con marciapiedi, raccogli gli ingredienti della pizza ed evita gli ostacoli con un ritmo fluido e bilanciato.",
   "badges": [
     "App Mobile",
     "Android 7.0+"
@@ -16,12 +16,12 @@
     {
       "icon": "01",
       "title": "Corsa in scooter",
-      "text": "Sposta lo scooter tra le corsie con i pulsanti a freccia o con uno swipe laterale fluido e reattivo."
+      "text": "Guida lo scooter sull'ampia carreggiata a tre corsie con strisce discontinue e marciapiedi, usando i pulsanti argento 3D o uno swipe laterale."
     },
     {
       "icon": "02",
       "title": "Ingredienti e ostacoli",
-      "text": "Raccogli pomodoro, mozzarella e basilico per fare punti ed evita gli imprevisti per non perdere le 3 vite."
+      "text": "Raccogli pomodoro, mozzarella e basilico a un ritmo fluido e progressivo, tenendo d'occhio punti, vite e record nel riquadro superiore."
     },
     {
       "icon": "03",
@@ -33,7 +33,7 @@
   "blocks": [
     {
       "title": "Come funziona",
-      "text": "Avvia PizzaioloDash, premi Gioca e guida il tuo scooter tra le tre corsie con le frecce o lo swipe per raccogliere gli ingredienti e battere il record."
+      "text": "Avvia PizzaioloDash, premi Gioca e guida il tuo scooter tra le tre corsie delimitate da strisce e marciapiedi con i comandi 3D o lo swipe, seguendo punteggio e record nella barra superiore."
     },
     {
       "title": "Installazione",
