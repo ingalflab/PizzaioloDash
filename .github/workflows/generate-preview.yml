@@ -90,7 +90,6 @@ jobs:
           def avg_diff(p1, p2):
               with Image.open(p1) as i1, Image.open(p2) as i2:
                   w, h = i1.size
-                  # Ignora status bar in alto e barra gesture in basso
                   box = (0, int(h * 0.06), w, int(h * 0.92))
                   a = i1.convert("RGB").crop(box).resize((270, 500))
                   b = i2.convert("RGB").crop(box).resize((270, 500))
@@ -106,7 +105,9 @@ jobs:
 
           def dump_ui_nodes():
               adb(["shell", "rm", "-f", "/sdcard/ui.xml"])
-              adb(["shell", "uiautomator", "dump", "--compressed", "/sdcard/ui.xml"])
+              dres = adb(["shell", "uiautomator", "dump", "--compressed", "/sdcard/ui.xml"])
+              if dres.returncode != 0:
+                  print("uiautomator dump fallito:", (dres.stdout + " " + dres.stderr).strip(), flush=True)
               res = adb(["pull", "/sdcard/ui.xml", "ui.xml"])
               if res.returncode != 0 or not os.path.exists("ui.xml"):
                   return []
@@ -146,6 +147,9 @@ jobs:
                   break
 
           shutil.copy2("tmp_prev.png", "screen1.png")
+          with Image.open("screen1.png") as im:
+              W, H = im.size
+          print(f"Risoluzione rilevata: {W}x{H}", flush=True)
 
           # 2. Cerca e preme "Inizia / Gioca / Play / Start"
           nodes = dump_ui_nodes()
@@ -154,19 +158,19 @@ jobs:
 
           start_re = re.compile(r"(inizia|gioca|play|start|avvia|nuova|continua|prosegui)", re.I)
           candidates = [(n["cx"], n["cy"], n["label"]) for n in nodes if start_re.search(n["label"])]
-          # Aggiunge anche altri nodi cliccabili nella zona centrale/bassa
           for n in nodes:
-              if n["clickable"] and 250 < n["cy"] < 2150:
+              if n["clickable"] and int(H * 0.12) < n["cy"] < int(H * 0.90):
                   candidates.append((n["cx"], n["cy"], n["label"] or "clickable"))
-          # Fallback: griglia di punti comuni se la UI è su canvas senza etichette
-          for y in (1200, 1450, 1650, 1850, 1000, 2000, 850):
-              candidates.append((540, y, f"grid_540_{y}"))
+
+          # Griglia fitta (~3.5% = ~84px) partendo dalla zona classica del tasto Gioca (65%)
+          for pct in (0.65, 0.62, 0.68, 0.58, 0.54, 0.72, 0.50, 0.76, 0.45, 0.80, 0.84, 0.40):
+              candidates.append((W // 2, int(H * pct), f"grid_y_{int(pct*100)}%"))
 
           entered_game = False
           for cx, cy, why in candidates:
               print(f"Provo pulsante [{why}]...", flush=True)
               tap(cx, cy)
-              time.sleep(2.2)
+              time.sleep(1.5)
               screencap("tmp_after.png")
               d = avg_diff("screen1.png", "tmp_after.png")
               print(f"Cambio schermo dopo tap: diff={d:.2f}", flush=True)
@@ -179,15 +183,16 @@ jobs:
               shutil.copy2("screen1.png", "screen2.png")
 
           # 3. Simula interazioni reali di gameplay nell'area sicura
+          cx_mid, cy_mid = W // 2, int(H * 0.60)
           actions = [
-              lambda: swipe(300, 1400, 800, 1400),
-              lambda: swipe(800, 1400, 300, 1400),
-              lambda: tap(540, 1300),
-              lambda: swipe(540, 1600, 540, 1000),
-              lambda: tap(350, 1500),
-              lambda: tap(730, 1500),
-              lambda: swipe(400, 1200, 750, 1200),
-              lambda: tap(540, 1400),
+              lambda: swipe(int(W * 0.25), cy_mid, int(W * 0.75), cy_mid),
+              lambda: swipe(int(W * 0.75), cy_mid, int(W * 0.25), cy_mid),
+              lambda: tap(cx_mid, cy_mid),
+              lambda: swipe(cx_mid, int(H * 0.70), cx_mid, int(H * 0.40)),
+              lambda: tap(int(W * 0.30), int(H * 0.65)),
+              lambda: tap(int(W * 0.70), int(H * 0.65)),
+              lambda: swipe(int(W * 0.35), int(H * 0.55), int(W * 0.70), int(H * 0.55)),
+              lambda: tap(cx_mid, cy_mid),
           ]
           for act in actions:
               act()
@@ -215,17 +220,16 @@ jobs:
           fi
           echo "Package rilevato: $PKG"
 
-          adb emu screenrecord start --time-limit 45 ./raw_preview.webm
+          adb emu screenrecord start --time-limit 60 ./raw_preview.webm
           python3 auto_play.py "$PKG"
 
           adb emu screenrecord stop || true
           sleep 2
-          ffmpeg -y -i raw_preview.webm -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -movflags +faststart -t 25 gameplay.mp4
+          ffmpeg -y -i raw_preview.webm -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -movflags +faststart -t 35 gameplay.mp4
 
           rm -f raw_preview.webm app.apk capture.sh auto_play.py
           EOF
           chmod +x capture.sh
-
       - name: Avvia Emulatore, registra gameplay.mp4 e scatta screen1..3.png
         uses: reactivecircus/android-emulator-runner@v2
         with:
