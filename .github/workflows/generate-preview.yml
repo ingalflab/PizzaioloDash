@@ -42,6 +42,7 @@ permissions:
 
 jobs:
   capture-preview:
+    if: inputs.asset_action == '' || inputs.asset_action == 'prew'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
