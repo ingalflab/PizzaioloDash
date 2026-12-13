@@ -5,12 +5,44 @@ on:
   # Se vuoi che parta da solo ogni volta che pubblichi una nuova Release, scommenta queste 2 righe:
   # release:
   #   types: [published]
+    inputs:
+      app_repo:
+        description: "Repository dell'app"
+        required: false
+        default: ""
+        type: string
+      show_repo:
+        description: "Repository preview/vetrina"
+        required: false
+        default: ""
+        type: string
+      asset_action:
+        description: "Azione da eseguire (es. prew, o azioni future)"
+        required: false
+        default: "prew"
+        type: string
+      asset_args:
+        description: "Parametri testuali per l'azione"
+        required: false
+        default: ""
+        type: string
+      bot_id:
+        description: "ID del bot Telegram"
+        required: false
+        default: ""
+        type: string
+      chat_id:
+        description: "ID della chat Telegram"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   capture-preview:
+    if: inputs.asset_action == '' || inputs.asset_action == 'prew'
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
