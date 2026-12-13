@@ -500,7 +500,7 @@ jobs:
           shot_interval = remaining_budget / max(1, (TOTAL_SCREENSHOTS - 2))
 
           def maybe_capture_screenshot(force=False):
-              nonlocal saved_shots, last_shot_ts
+              global saved_shots, last_shot_ts
               if saved_shots >= TOTAL_SCREENSHOTS:
                   return
               now = time.monotonic()
