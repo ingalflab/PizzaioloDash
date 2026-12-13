@@ -61,25 +61,151 @@ jobs:
           PY
           ls -lh app.apk
 
-      - name: Assicura ffmpeg e abilita KVM
+      - name: Assicura ffmpeg, pillow e abilita KVM
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           fi
+          pip install -q pillow
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Prepara script di cattura
+      - name: Prepara script di cattura intelligente
         run: |
+          cat << 'EOF' > auto_play.py
+          import os, re, shutil, subprocess, sys, time
+          import xml.etree.ElementTree as ET
+          from PIL import Image, ImageChops
+
+          pkg = sys.argv[1]
+
+          def adb(args, check=False):
+              return subprocess.run(["adb"] + args, capture_output=True, text=True, check=check)
+
+          def screencap(path):
+              with open(path, "wb") as f:
+                  subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=True)
+
+          def avg_diff(p1, p2):
+              with Image.open(p1) as i1, Image.open(p2) as i2:
+                  w, h = i1.size
+                  # Ignora status bar in alto e barra gesture in basso
+                  box = (0, int(h * 0.06), w, int(h * 0.92))
+                  a = i1.convert("RGB").crop(box).resize((270, 500))
+                  b = i2.convert("RGB").crop(box).resize((270, 500))
+                  raw = ImageChops.difference(a, b).tobytes()
+                  return sum(raw) / len(raw)
+
+          def tap(x, y):
+              print(f"TAP -> ({x}, {y})", flush=True)
+              adb(["shell", "input", "tap", str(x), str(y)])
+
+          def swipe(x1, y1, x2, y2, ms=250):
+              adb(["shell", "input", "swipe", str(x1), str(y1), str(x2), str(y2), str(ms)])
+
+          def dump_ui_nodes():
+              adb(["shell", "rm", "-f", "/sdcard/ui.xml"])
+              adb(["shell", "uiautomator", "dump", "--compressed", "/sdcard/ui.xml"])
+              res = adb(["pull", "/sdcard/ui.xml", "ui.xml"])
+              if res.returncode != 0 or not os.path.exists("ui.xml"):
+                  return []
+              nodes = []
+              try:
+                  root = ET.parse("ui.xml").getroot()
+                  for n in root.iter("node"):
+                      txt = (n.attrib.get("text") or "").strip()
+                      desc = (n.attrib.get("content-desc") or "").strip()
+                      label = (txt + " " + desc).strip()
+                      bounds = n.attrib.get("bounds", "")
+                      m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+                      if m:
+                          x1, y1, x2, y2 = map(int, m.groups())
+                          cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+                          nodes.append({
+                              "label": label,
+                              "clickable": n.attrib.get("clickable") == "true",
+                              "cx": cx,
+                              "cy": cy,
+                          })
+              except Exception as e:
+                  print("XML parse error:", e, flush=True)
+              return nodes
+
+          # 1. Avvia l'app e attende che l'eventuale video intro finisca
+          adb(["shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1"])
+          time.sleep(5)
+          screencap("tmp_prev.png")
+          for _ in range(5):
+              time.sleep(2)
+              screencap("tmp_curr.png")
+              d = avg_diff("tmp_prev.png", "tmp_curr.png")
+              print(f"Attesa intro/menu diff={d:.2f}", flush=True)
+              shutil.move("tmp_curr.png", "tmp_prev.png")
+              if d < 1.5:
+                  break
+
+          shutil.copy2("tmp_prev.png", "screen1.png")
+
+          # 2. Cerca e preme "Inizia / Gioca / Play / Start"
+          nodes = dump_ui_nodes()
+          labels = [f"{n['label']}@({n['cx']},{n['cy']})" for n in nodes if n["label"]]
+          print("Elementi UI rilevati:", labels, flush=True)
+
+          start_re = re.compile(r"(inizia|gioca|play|start|avvia|nuova|continua|prosegui)", re.I)
+          candidates = [(n["cx"], n["cy"], n["label"]) for n in nodes if start_re.search(n["label"])]
+          # Aggiunge anche altri nodi cliccabili nella zona centrale/bassa
+          for n in nodes:
+              if n["clickable"] and 250 < n["cy"] < 2150:
+                  candidates.append((n["cx"], n["cy"], n["label"] or "clickable"))
+          # Fallback: griglia di punti comuni se la UI è su canvas senza etichette
+          for y in (1200, 1450, 1650, 1850, 1000, 2000, 850):
+              candidates.append((540, y, f"grid_540_{y}"))
+
+          entered_game = False
+          for cx, cy, why in candidates:
+              print(f"Provo pulsante [{why}]...", flush=True)
+              tap(cx, cy)
+              time.sleep(2.2)
+              screencap("tmp_after.png")
+              d = avg_diff("screen1.png", "tmp_after.png")
+              print(f"Cambio schermo dopo tap: diff={d:.2f}", flush=True)
+              if d > 3.0:
+                  shutil.copy2("tmp_after.png", "screen2.png")
+                  entered_game = True
+                  break
+
+          if not entered_game:
+              shutil.copy2("screen1.png", "screen2.png")
+
+          # 3. Simula interazioni reali di gameplay nell'area sicura
+          actions = [
+              lambda: swipe(300, 1400, 800, 1400),
+              lambda: swipe(800, 1400, 300, 1400),
+              lambda: tap(540, 1300),
+              lambda: swipe(540, 1600, 540, 1000),
+              lambda: tap(350, 1500),
+              lambda: tap(730, 1500),
+              lambda: swipe(400, 1200, 750, 1200),
+              lambda: tap(540, 1400),
+          ]
+          for act in actions:
+              act()
+              time.sleep(0.8)
+
+          screencap("screen3.png")
+
+          for f in ("tmp_prev.png", "tmp_curr.png", "tmp_after.png", "ui.xml"):
+              if os.path.exists(f):
+                  os.remove(f)
+          EOF
+
           cat << 'EOF' > capture.sh
           #!/usr/bin/env bash
           set -euo pipefail
 
-          # 1. Installa l'APK Universale
           adb install -r app.apk
 
-          # 2. Ricava il package ID (prima prova aapt, altrimenti legge da adb)
           SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           AAPT=$(find "$SDK_DIR/build-tools" -name aapt 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$AAPT" ]; then
@@ -89,32 +215,14 @@ jobs:
           fi
           echo "Package rilevato: $PKG"
 
-          # 3. Avvia registrazione video e lancia l'app
-          adb emu screenrecord start --time-limit 35 ./raw_preview.webm
-          adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+          adb emu screenrecord start --time-limit 45 ./raw_preview.webm
+          python3 auto_play.py "$PKG"
 
-          # Attende eventuale video intro + schermata iniziale
-          sleep 7
-          adb exec-out screencap -p > screen1.png
-
-          # 4. Simula tap sui pulsanti centrali/bassi (es. Gioca/Start)
-          adb shell input tap 540 1200
-          sleep 1
-          adb shell input tap 540 1450
-          sleep 3
-          adb exec-out screencap -p > screen2.png
-
-          # 5. Simula tocchi/interazioni di gameplay per qualche secondo
-          adb shell monkey -p "$PKG" --throttle 350 -v 25 >/dev/null 2>&1 || true
-          adb exec-out screencap -p > screen3.png
-
-          # 6. Ferma registrazione e converte in MP4 compresso
           adb emu screenrecord stop || true
           sleep 2
-          ffmpeg -y -i raw_preview.webm -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -movflags +faststart -t 20 gameplay.mp4
+          ffmpeg -y -i raw_preview.webm -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -movflags +faststart -t 25 gameplay.mp4
 
-          # Pulizia file temporanei
-          rm -f raw_preview.webm app.apk capture.sh
+          rm -f raw_preview.webm app.apk capture.sh auto_play.py
           EOF
           chmod +x capture.sh
 
