@@ -7,7 +7,7 @@
   "accentDark": "#0284c7",
   "icon": "icona.png",
   "banner": "titolo.png",
-  "description": "Corri sullo scooter lungo l'ampia strada a tre corsie con marciapiedi, raccogli gli ingredienti della pizza ed evita gli ostacoli con un ritmo fluido e bilanciato.",
+  "description": "Corri sullo scooter lungo la strada a tre corsie con guida fluida e inclinazione dinamica, raccogli le illustrazioni di pomodoro, mozzarella e basilico ed evita buche ad alta visibilità, gatti e ananas tra effetti particellari, feedback d'impatto e audio arcade.",
   "badges": [
     "App Mobile",
     "Android 7.0+"
@@ -15,25 +15,29 @@
   "features": [
     {
       "icon": "01",
-      "title": "Corsa in scooter",
-      "text": "Guida lo scooter sull'ampia carreggiata a tre corsie con strisce discontinue e marciapiedi, usando i pulsanti argento 3D o uno swipe laterale."
+      "title": "Guida fluida sullo scooter",
+      "text": "Cambia corsia con transizioni interpolate fluide e inclinazione dinamica dello scooter tramite pulsanti argento 3D o swipe laterale, con intro video saltabile all'avvio."
     },
     {
       "icon": "02",
-      "title": "Ingredienti e ostacoli",
-      "text": "Raccogli pomodoro, mozzarella e basilico a un ritmo fluido e progressivo, tenendo d'occhio punti, vite e record nel riquadro superiore."
+      "title": "Illustrazioni ed effetti visivi",
+      "text": "Ingredienti illustrati in stile cartoon e ostacoli ad alta visibilità come buche stradali con bordo frastagliato, gatti e ananas proibiti, arricchiti da particelle, screen shake e lampeggio post-impatto."
     },
     {
       "icon": "03",
-      "title": "Musica in loop",
-      "text": "Colonna sonora continua durante tutta la corsa con dissolvenza graduale all'avvio e al game over."
+      "title": "Musica ed effetti sonori",
+      "text": "Colonna sonora in loop con dissolvenza fluida accompagnata da effetti sonori dedicati a bassa latenza per raccolta ingredienti, collisioni e game over."
     }
   ],
   "blocksTitle": "Dettagli e Note",
   "blocks": [
     {
       "title": "Come funziona",
-      "text": "Avvia PizzaioloDash, premi Gioca e guida il tuo scooter tra le tre corsie delimitate da strisce e marciapiedi con i comandi 3D o lo swipe, seguendo punteggio e record nella barra superiore."
+      "text": "Avvia PizzaioloDash, premi Gioca e guida lo scooter tra le tre corsie con movimenti fluidi e inclinazione in piega: raccogli gli ingredienti per ottenere punti bonus e schiva gli ostacoli sfruttando la breve invulnerabilità dopo ogni impatto."
+    },
+    {
+      "title": "Grafica e audio",
+      "text": "Il rendering dedicato anima strada, marciapiedi, illustrazioni tematiche, scintille, detriti e punteggi fluttuanti, affiancato da musica in loop ed effetti sonori reattivi."
     },
     {
       "title": "Installazione",
