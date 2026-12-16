@@ -2,11 +2,6 @@ name: Generate Flutter & Gradle Cache
 
 on:
   workflow_dispatch:
-    inputs:
-      app_name:
-        description: "Nome identificativo della cache (es. App)"
-        required: true
-        type: string
 
 permissions:
   contents: write
