@@ -36,6 +36,10 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Installa NDK e CMake di Android tramite sdkmanager per includerli in cache
+        run: |
+          yes | sdkmanager --install "ndk;28.2.13532393" "cmake;3.22.1" || true
+
       - name: Crea un progetto Flutter temporaneo per popolare la cache pulita
         run: |
           flutter create temp_app --project-name temp_app
@@ -44,11 +48,15 @@ jobs:
           cd android && ./gradlew localProperties || true
           cd ../..
 
-      - name: Componi archivio cache (.pub-cache, .gradle)
+      - name: Componi archivio cache (.pub-cache, .gradle, Android NDK & CMake)
         run: |
           mkdir -p cache_bundle
           if [ -d "$HOME/.pub-cache" ]; then cp -r "$HOME/.pub-cache" cache_bundle/pub-cache; fi
           if [ -d "$HOME/.gradle" ]; then cp -r "$HOME/.gradle" cache_bundle/gradle; fi
+          
+          # Copia NDK e CMake se presenti nell'ambiente SDK
+          if [ -d "$ANDROID_HOME/ndk" ]; then mkdir -p cache_bundle/android_sdk; cp -r "$ANDROID_HOME/ndk" cache_bundle/android_sdk/; fi
+          if [ -d "$ANDROID_HOME/cmake" ]; then mkdir -p cache_bundle/android_sdk; cp -r "$ANDROID_HOME/cmake" cache_bundle/android_sdk/; fi
           
           tar -czf flutter-cache.tar.gz -C cache_bundle .
           ls -lh flutter-cache.tar.gz
