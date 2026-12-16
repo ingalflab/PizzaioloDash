@@ -2,6 +2,17 @@ name: Generate Flutter & Gradle Cache
 
 on:
   workflow_dispatch:
+    inputs:
+      app_repo:
+        description: "Repo privato codice (opzionale)"
+        required: false
+        type: string
+        default: ""
+      show_repo:
+        description: "Repo pubblico release (opzionale)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: write
