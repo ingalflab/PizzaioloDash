@@ -1,0 +1,73 @@
+name: Generate Flutter & Gradle Cache
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_repo:
+        description: "Repo privato di cui cachare le dipendenze (es. App_PvtCode)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-cache:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo pubblico corrente (per avere eventuali script template)
+        uses: actions/checkout@v4
+
+      - name: Checkout del repo privato (per leggere pubspec.yaml e pubspec.lock)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/${{ inputs.app_repo }}
+          token: ${{ secrets.MASTER_GH_PAT }}
+          path: private-repo
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Genera cartelle Android e scarica dipendenze pub & gradle
+        working-directory: private-repo
+        run: |
+          if [ -f "pubspec.yaml" ]; then
+            flutter create . --platforms=android
+            flutter pub get
+            # Avvia una build fittizia o gradle build per popolare la cache di .gradle e build tools
+            cd android && ./gradlew localProperties || true
+            cd ..
+          fi
+
+      - name: Componi archivio cache (.pub-cache, .gradle, flutter tools)
+        run: |
+          mkdir -p cache_bundle
+          # Copia le cache chiave di Flutter e Gradle del runner
+          if [ -d "$HOME/.pub-cache" ]; then cp -r "$HOME/.pub-cache" cache_bundle/pub-cache; fi
+          if [ -d "$HOME/.gradle" ]; then cp -r "$HOME/.gradle" cache_bundle/gradle; fi
+          
+          tar -czf flutter-cache.tar.gz -C cache_bundle .
+          ls -lh flutter-cache.tar.gz
+
+      - name: Rilascia o aggiorna flutter-cache.zip nella Release 'cache' del repo pubblico
+        env:
+          GH_TOKEN: ${{ secrets.MASTER_GH_PAT }}
+        run: |
+          TAG_NAME="cache-deps"
+          
+          # Cancella il tag/release precedente se esiste, per tenerne sempre solo una pulita e aggiornata
+          gh release delete "$TAG_NAME" --yes --cleanup-tag || true
+          
+          gh release create "$TAG_NAME" flutter-cache.tar.gz \
+            --title "Flutter & Gradle Dependencies Cache" \
+            --notes "Cache generata automaticamente per ${{ inputs.app_repo }}" \
+            --clobber
