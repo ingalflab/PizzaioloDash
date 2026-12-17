@@ -36,11 +36,6 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Accetta licenze Android SDK e Installa NDK/CMake
-        run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager --install "ndk;28.2.13532393" "cmake;3.22.1" || true
-
       - name: Crea un progetto Flutter temporaneo per popolare pub-cache e Gradle
         run: |
           flutter create temp_app --project-name temp_app
@@ -51,7 +46,7 @@ jobs:
           cd ../..
           rm -rf temp_app
 
-      - name: Componi archivio cache (escludendo file temporanei per restare sotto i 2GB)
+      - name: Componi archivio cache leggero (solo pub-cache e Gradle)
         run: |
           mkdir -p cache_bundle
           
@@ -65,16 +60,6 @@ jobs:
             find "$HOME/.gradle" -name "*.lock" -delete || true
             find "$HOME/.gradle" -name "gc.properties" -delete || true
             cp -r "$HOME/.gradle/." cache_bundle/gradle/
-          fi
-          
-          if [ -d "$ANDROID_HOME/ndk" ]; then 
-            mkdir -p cache_bundle/android_sdk/ndk
-            cp -r "$ANDROID_HOME/ndk/." cache_bundle/android_sdk/ndk/
-          fi
-          
-          if [ -d "$ANDROID_HOME/cmake" ]; then 
-            mkdir -p cache_bundle/android_sdk/cmake
-            cp -r "$ANDROID_HOME/cmake/." cache_bundle/android_sdk/cmake/
           fi
           
           echo "📦 Dimensione delle cartelle prima della compressione:"
@@ -99,4 +84,4 @@ jobs:
           # 3. Crea la nuova release pulita allegando l'archivio
           gh release create "$TAG_NAME" flutter-cache.tar.gz \
             --title "Flutter & Gradle Dependencies Cache" \
-            --notes "Cache generata automaticamente"
+            --notes "Cache leggera (pub-cache e Gradle)"
