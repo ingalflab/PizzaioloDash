@@ -46,34 +46,39 @@ jobs:
           flutter create temp_app --project-name temp_app
           cd temp_app
           flutter pub get
-          # Forza il download delle dipendenze Android/Gradle avviando una build di test
           cd android
           ./gradlew dependencies || true
           cd ../..
           rm -rf temp_app
 
-      - name: Componi archivio cache (.pub-cache, .gradle, Android NDK & CMake)
+      - name: Componi archivio cache (escludendo file temporanei per restare sotto i 2GB)
         run: |
           mkdir -p cache_bundle
           
           if [ -d "$HOME/.pub-cache" ]; then 
-            cp -r "$HOME/.pub-cache" cache_bundle/pub-cache
+            mkdir -p cache_bundle/pub-cache
+            cp -r "$HOME/.pub-cache/." cache_bundle/pub-cache/
           fi
           
           if [ -d "$HOME/.gradle" ]; then 
-            cp -r "$HOME/.gradle" cache_bundle/gradle
+            mkdir -p cache_bundle/gradle
+            find "$HOME/.gradle" -name "*.lock" -delete || true
+            find "$HOME/.gradle" -name "gc.properties" -delete || true
+            cp -r "$HOME/.gradle/." cache_bundle/gradle/
           fi
           
-          # Copia NDK e CMake dall'SDK di Android del runner
           if [ -d "$ANDROID_HOME/ndk" ]; then 
-            mkdir -p cache_bundle/android_sdk
-            cp -r "$ANDROID_HOME/ndk" cache_bundle/android_sdk/
+            mkdir -p cache_bundle/android_sdk/ndk
+            cp -r "$ANDROID_HOME/ndk/." cache_bundle/android_sdk/ndk/
           fi
           
           if [ -d "$ANDROID_HOME/cmake" ]; then 
-            mkdir -p cache_bundle/android_sdk
-            cp -r "$ANDROID_HOME/cmake" cache_bundle/android_sdk/
+            mkdir -p cache_bundle/android_sdk/cmake
+            cp -r "$ANDROID_HOME/cmake/." cache_bundle/android_sdk/cmake/
           fi
+          
+          echo "📦 Dimensione delle cartelle prima della compressione:"
+          du -sh cache_bundle/*
           
           tar -czf flutter-cache.tar.gz -C cache_bundle .
           ls -lh flutter-cache.tar.gz
@@ -84,11 +89,14 @@ jobs:
         run: |
           TAG_NAME="cache-deps"
           
-          # 1. Elimina la release e il tag esistenti se presenti
-          gh release delete "$TAG_NAME" --yes --cleanup-tag || true
-          git push origin --delete "$TAG_NAME" || true
+          # 1. Rimuove la release esistente se presente
+          gh release delete "$TAG_NAME" --yes --cleanup-tag 2>/dev/null || true
           
-          # 2. Crea la nuova release pulita allegando l'archivio
+          # 2. Rimuove il tag in modo sicuro senza bloccare se non esiste
+          git push origin --delete "$TAG_NAME" 2>/dev/null || true
+          git tag -d "$TAG_NAME" 2>/dev/null || true
+          
+          # 3. Crea la nuova release pulita allegando l'archivio
           gh release create "$TAG_NAME" flutter-cache.tar.gz \
             --title "Flutter & Gradle Dependencies Cache" \
-            --notes "Cache generata automaticamente con NDK e dipendenze Gradle"
+            --notes "Cache generata automaticamente"
