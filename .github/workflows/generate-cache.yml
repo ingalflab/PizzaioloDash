@@ -36,32 +36,49 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Installa NDK e CMake di Android tramite sdkmanager per includerli in cache
+      - name: Accetta licenze Android SDK e Installa NDK/CMake
         run: |
-          yes | sdkmanager --install "ndk;28.2.13532393" "cmake;3.22.1" || true
+          yes | sdkmanager --licenses || true
+          sdkmanager --install "ndk;28.2.13532393" "cmake;3.22.1" || true
 
-      - name: Crea un progetto Flutter temporaneo per popolare la cache pulita
+      - name: Crea un progetto Flutter temporaneo per popolare pub-cache e Gradle
         run: |
           flutter create temp_app --project-name temp_app
           cd temp_app
           flutter pub get
-          cd android && ./gradlew localProperties || true
+          # Forza il download delle dipendenze Android/Gradle avviando una build di test
+          cd android
+          ./gradlew dependencies || true
           cd ../..
+          rm -rf temp_app
 
       - name: Componi archivio cache (.pub-cache, .gradle, Android NDK & CMake)
         run: |
           mkdir -p cache_bundle
-          if [ -d "$HOME/.pub-cache" ]; then cp -r "$HOME/.pub-cache" cache_bundle/pub-cache; fi
-          if [ -d "$HOME/.gradle" ]; then cp -r "$HOME/.gradle" cache_bundle/gradle; fi
           
-          # Copia NDK e CMake se presenti nell'ambiente SDK
-          if [ -d "$ANDROID_HOME/ndk" ]; then mkdir -p cache_bundle/android_sdk; cp -r "$ANDROID_HOME/ndk" cache_bundle/android_sdk/; fi
-          if [ -d "$ANDROID_HOME/cmake" ]; then mkdir -p cache_bundle/android_sdk; cp -r "$ANDROID_HOME/cmake" cache_bundle/android_sdk/; fi
+          if [ -d "$HOME/.pub-cache" ]; then 
+            cp -r "$HOME/.pub-cache" cache_bundle/pub-cache
+          fi
+          
+          if [ -d "$HOME/.gradle" ]; then 
+            cp -r "$HOME/.gradle" cache_bundle/gradle
+          fi
+          
+          # Copia NDK e CMake dall'SDK di Android del runner
+          if [ -d "$ANDROID_HOME/ndk" ]; then 
+            mkdir -p cache_bundle/android_sdk
+            cp -r "$ANDROID_HOME/ndk" cache_bundle/android_sdk/
+          fi
+          
+          if [ -d "$ANDROID_HOME/cmake" ]; then 
+            mkdir -p cache_bundle/android_sdk
+            cp -r "$ANDROID_HOME/cmake" cache_bundle/android_sdk/
+          fi
           
           tar -czf flutter-cache.tar.gz -C cache_bundle .
           ls -lh flutter-cache.tar.gz
 
-      - name: Rilascia flutter-cache.tar.gz nella Release 'cache' del repo pubblico
+      - name: Rilascia flutter-cache.tar.gz nella Release 'cache-deps' del repo pubblico
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -74,4 +91,4 @@ jobs:
           # 2. Crea la nuova release pulita allegando l'archivio
           gh release create "$TAG_NAME" flutter-cache.tar.gz \
             --title "Flutter & Gradle Dependencies Cache" \
-            --notes "Cache generata automaticamente"
+            --notes "Cache generata automaticamente con NDK e dipendenze Gradle"
